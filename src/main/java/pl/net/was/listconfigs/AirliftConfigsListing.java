@@ -60,9 +60,7 @@ public class AirliftConfigsListing
             ANNOTATION_DEFUNCT_CONFIG,
             ANNOTATION_DEPRECATED);
 
-    private AirliftConfigsListing()
-    {
-    }
+    private AirliftConfigsListing() {}
 
     public static void main(String[] args)
             throws Exception
@@ -100,7 +98,8 @@ public class AirliftConfigsListing
                     if (matcher.find()) {
                         plugin = matcher.group(1);
                     }
-                    System.out.printf("%s,%s,%s,%s,\"%s\",%s%n",
+                    System.out.printf(
+                            "%s,%s,%s,%s,\"%s\",%s%n",
                             jar.version,
                             jar.name,
                             plugin,
@@ -221,9 +220,7 @@ public class AirliftConfigsListing
     }
 
     @SuppressFBWarnings(value = "EI_EXPOSE_REP", justification = "Scope is limited")
-    public record Annotation(String name, Map<String, String> properties)
-    {
-    }
+    public record Annotation(String name, Map<String, String> properties) {}
 
     @SuppressFBWarnings(value = "EI_EXPOSE_REP", justification = "Scope is limited")
     public record Method(String name, Set<Annotation> annotations)
@@ -236,7 +233,5 @@ public class AirliftConfigsListing
     }
 
     @SuppressFBWarnings(value = "EI_EXPOSE_REP", justification = "Scope is limited")
-    public record Jar(String name, String groupId, String artifactId, String version, Set<Method> methods)
-    {
-    }
+    public record Jar(String name, String groupId, String artifactId, String version, Set<Method> methods) {}
 }
