@@ -11,27 +11,26 @@ Run `./mvnw package` to build the project.
 
 ### Search the property index
 
-The tool uses [sqlite](https://www.sqlite.org/) to create an in-memory database
-out of the Trino properties files stored locally in the [properties](properties)
-folder. Using an SQL query, it can search through all the Trino properties changes
-between any two Trino releases.
+The report script requires [sqlite3](https://www.sqlite.org/) and `envsubst`
+(from GNU `gettext`). It loads the Trino properties index stored locally in the
+[properties](properties) folder into an in-memory SQLite database and queries
+property changes between any two indexed Trino releases.
 
-Run `report.sh -s 372 -t 375` to list added and removed properties between releases
-372 (source) and 375 (target), inclusive.
+Run `./report.sh -s 455 -t 457` to list properties from the source release that
+were removed before the target release, as well as properties deprecated in the
+target release (`deprecated` when deprecated during the upgrade range, or
+`already-deprecated` when deprecated at or before the source release), together
+with links to the corresponding Trino release notes. Pass `-a`
+(`./report.sh -a -s 455 -t 457`) to list all added, removed, and deprecated
+property transitions across the range.
 
 Example output:
 ```bash
-version = 373
- status = removed
-  names = query.max-memory-per-task, retry-attempts
-
-version = 374
- status = new
-  names = query-retry-attempts, task-retry-attempts-overall, task-retry-attempts-per-task, node-scheduler.max-absolute-full-nodes-per-query, node-scheduler.max-fraction-full-nodes-per-query, node-scheduler.allocator-type, fault-tolerant-execution-task-memory, adaptive-partial-aggregation.enabled, adaptive-partial-aggregation.min-rows, adaptive-partial-aggregation.unique-rows-ratio-threshold, optimizer.filter-conjunction-independence-factor, optimizer.join-multi-clause-independence-factor
-
-version = 375
- status = new
-  names = fault-tolerant-execution-task-memory-growth-factor, optimizer.non-estimatable-predicate-approximation.enabled
+Removed and deprecated properties:
+      version = 457
+release_notes = https://trino.io/docs/current/release/release-457.html
+       status = removed
+        names = failure-injection.expiration-period, failure-injection.request-timeout
 ```
 
 ### Update the property index 
