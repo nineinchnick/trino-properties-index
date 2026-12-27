@@ -702,12 +702,14 @@ public class AirliftConfigsListing
     private static List<ConfigProperty> resolveProperties(List<ScannedJar> allJars)
     {
         Map<String, ScannedClass> coreClasses = new LinkedHashMap<>();
+        Set<String> coreJarFileNames = new HashSet<>();
         Map<String, List<ScannedJar>> jarsByPlugin = new LinkedHashMap<>();
         String coreTrinoVersion = "";
 
         for (ScannedJar jar : allJars) {
             jarsByPlugin.computeIfAbsent(jar.plugin(), _ -> new ArrayList<>()).add(jar);
             if (jar.plugin().isEmpty()) {
+                coreJarFileNames.add(extractJarFileName(jar.name()));
                 for (ScannedClass scannedClass : jar.content().classes()) {
                     coreClasses.putIfAbsent(scannedClass.name(), scannedClass);
                 }
@@ -719,15 +721,22 @@ public class AirliftConfigsListing
 
         Map<PropertyKey, ConfigProperty> emitted = new LinkedHashMap<>();
         for (Map.Entry<String, List<ScannedJar>> entry : jarsByPlugin.entrySet()) {
-            resolveScopeProperties(entry.getKey(), entry.getValue(), coreClasses, coreTrinoVersion, emitted);
+            resolveScopeProperties(entry.getKey(), entry.getValue(), coreClasses, coreJarFileNames, coreTrinoVersion, emitted);
         }
         return List.copyOf(emitted.values());
+    }
+
+    private static String extractJarFileName(String path)
+    {
+        int slash = path.lastIndexOf('/');
+        return slash >= 0 ? path.substring(slash + 1) : path;
     }
 
     private static void resolveScopeProperties(
             String plugin,
             List<ScannedJar> scopeJars,
             Map<String, ScannedClass> coreClasses,
+            Set<String> coreJarFileNames,
             String coreTrinoVersion,
             Map<PropertyKey, ConfigProperty> emitted)
     {
@@ -742,13 +751,19 @@ public class AirliftConfigsListing
             }
         }
 
-        Set<String> reachableAirliftClasses = findReachableAirliftClasses(scopeJars);
+        List<ScannedJar> emittableJars = plugin.isEmpty()
+                ? scopeJars
+                : scopeJars.stream()
+                  .filter(jar -> !coreJarFileNames.contains(extractJarFileName(jar.name())))
+                  .toList();
+
+        Set<String> reachableAirliftClasses = findReachableAirliftClasses(emittableJars);
 
         Map<ScannedJar, Set<PrefixedBinding>> prefixedByJar = new LinkedHashMap<>();
         Set<String> prefixedConfigClasses = new HashSet<>();
         Set<String> unprefixedConfigClasses = new HashSet<>();
 
-        for (ScannedJar jar : scopeJars) {
+        for (ScannedJar jar : emittableJars) {
             boolean isTrino = jar.content().groupId().equals("io.trino");
             boolean isAirlift = jar.content().groupId().equals("io.airlift");
             if (!isTrino && !isAirlift) {
@@ -776,7 +791,7 @@ public class AirliftConfigsListing
         Set<String> prefixedHierarchyClasses = expandHierarchy(prefixedConfigClasses, scopeClasses, coreClasses);
         Set<String> unprefixedHierarchyClasses = expandHierarchy(unprefixedConfigClasses, scopeClasses, coreClasses);
 
-        for (ScannedJar jar : scopeJars) {
+        for (ScannedJar jar : emittableJars) {
             if (!jar.content().groupId().equals("io.trino")) {
                 continue;
             }
