@@ -11,6 +11,11 @@ on:
       target:
         description: 'Target version'
         required: false
+      force:
+        description: 'Force regeneration of existing version CSV files'
+        type: boolean
+        required: false
+        default: false
 
 permissions: {}
 
@@ -48,8 +53,12 @@ jobs:
         env:
           INPUT_SOURCE: ${{ inputs.source }}
           INPUT_TARGET: ${{ inputs.target }}
+          INPUT_FORCE: ${{ inputs.force }}
         run: |
           args=()
+          if [ "$INPUT_FORCE" = "true" ]; then
+            args+=(-f)
+          fi
           if [ -n "$INPUT_SOURCE" ]; then
             args+=(-s "$INPUT_SOURCE")
           fi
@@ -88,10 +97,12 @@ jobs:
           if [ -z "$report_target" ]; then
             report_target=$(ls properties/[0-9]*.csv | sed 's|properties/||;s|\.csv$||' | sort -n | tail -n 1)
           fi
-          if [ "$report_source" -lt "$report_target" ]; then
+          if [ "$report_source" -lt "$report_target" ] \
+            && grep -q "^${report_source}," properties/properties.csv \
+            && grep -q "^${report_target}," properties/properties.csv; then
             bash -x ./report.sh -s "$report_source" -t "$report_target"
           else
-            echo "No new Trino versions between $report_source and $report_target."
+            echo "Skipping report for $report_source..$report_target."
           fi
 
   deploy-pages:
