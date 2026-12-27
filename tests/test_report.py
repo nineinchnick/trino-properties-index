@@ -126,14 +126,21 @@ def test_real_index_performance_and_example():
             con.executemany("INSERT INTO raw_properties VALUES (?,?,?,?,?,?)", reader)
 
     example_rows = run_sql(con, "removed-and-deprecated.sql", 455, 457)
-    assert example_rows == [
+    removed_rows = [row for row in example_rows if row[2] == "removed"]
+    assert removed_rows == [
         (
             457,
             "https://trino.io/docs/current/release/release-457.html",
             "removed",
             "failure-injection.expiration-period, failure-injection.request-timeout",
         )
-    ], f"Unexpected 455->457 example rows: {example_rows}"
+    ], f"Unexpected 455->457 removed rows: {removed_rows}"
+    assert (
+        440,
+        "https://trino.io/docs/current/release/release-440.html",
+        "already-deprecated",
+        "deprecated.regex-library",
+    ) in example_rows, f"Expected real already-deprecated entry in 455->457: {example_rows}"
 
     # Verify full-range default query only reports properties present at source (464 vs 1619)
     full_default = run_sql(con, "removed-and-deprecated.sql", 372, 484)
