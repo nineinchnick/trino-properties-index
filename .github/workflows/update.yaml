@@ -12,16 +12,26 @@ on:
         description: 'Target version'
         required: false
 
-permissions:
-  contents: write
+permissions: {}
+
+concurrency:
+  group: update
+  cancel-in-progress: false
 
 jobs:
   build:
+    name: Update Trino properties
+    permissions:
+      contents: write # required to commit and push updated property CSVs
+    outputs:
+      updated: ${{ steps.commit.outputs.updated }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Set up JDK
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           java-version: '25'
           distribution: 'temurin'
@@ -35,25 +45,45 @@ jobs:
           prev_latest=$(ls properties/[0-9]*.csv | sed 's|properties/||;s|\.csv$||' | sort -n | tail -n 1)
           echo "prev_latest=$prev_latest" >> "$GITHUB_OUTPUT"
       - name: Update
-        run:
-          bash -x ./properties/update.sh ${{ inputs.source && format('-s {0}', inputs.source) }} ${{ inputs.target && format('-t {0}', inputs.target) }}
+        env:
+          INPUT_SOURCE: ${{ inputs.source }}
+          INPUT_TARGET: ${{ inputs.target }}
+        run: |
+          args=()
+          if [ -n "$INPUT_SOURCE" ]; then
+            args+=(-s "$INPUT_SOURCE")
+          fi
+          if [ -n "$INPUT_TARGET" ]; then
+            args+=(-t "$INPUT_TARGET")
+          fi
+          bash -x ./properties/update.sh "${args[@]}"
       - name: Commit report
+        id: commit
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           git config user.name 'GitHub Automation'
           git config user.email ''
           git add --all properties/
           if git diff --cached --quiet; then
+            echo "updated=false" >> "$GITHUB_OUTPUT"
             echo "No new Trino versions to commit."
             exit 0
           fi
           git commit -m "Update properties"
-          git push
+          auth_header="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
+          git -c "http.https://github.com/.extraheader=${auth_header}" push
+          echo "updated=true" >> "$GITHUB_OUTPUT"
       - name: Report
+        env:
+          INPUT_SOURCE: ${{ inputs.source }}
+          INPUT_TARGET: ${{ inputs.target }}
+          PREV_LATEST: ${{ steps.versions.outputs.prev_latest }}
         run: |
-          report_source="${{ inputs.source }}"
-          report_target="${{ inputs.target }}"
+          report_source="$INPUT_SOURCE"
+          report_target="$INPUT_TARGET"
           if [ -z "$report_source" ]; then
-            report_source="${{ steps.versions.outputs.prev_latest }}"
+            report_source="$PREV_LATEST"
           fi
           if [ -z "$report_target" ]; then
             report_target=$(ls properties/[0-9]*.csv | sed 's|properties/||;s|\.csv$||' | sort -n | tail -n 1)
@@ -63,3 +93,13 @@ jobs:
           else
             echo "No new Trino versions between $report_source and $report_target."
           fi
+
+  deploy-pages:
+    name: Deploy updated index to GitHub Pages
+    needs: build
+    if: needs.build.outputs.updated == 'true'
+    permissions:
+      contents: read
+      pages: write # required for GitHub Pages deployment
+      id-token: write # required for GitHub Pages OIDC authentication
+    uses: $/.github/workflows/pages.yaml

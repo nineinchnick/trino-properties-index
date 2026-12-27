@@ -1,0 +1,55 @@
+name: Deploy GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'properties/[0-9]*.csv'
+      - 'properties/versions.json'
+      - 'properties/deprecated-since.json'
+      - '.github/workflows/pages.yaml'
+  workflow_call:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    name: Deploy to GitHub Pages
+    permissions:
+      contents: read
+      pages: write # required for GitHub Pages deployment
+      id-token: write # required for GitHub Pages OIDC authentication
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Stage static site
+        run: |
+          shopt -s nullglob
+          mkdir -p _site/properties
+          cp index.html _site/
+          cp properties/versions.json _site/properties/
+          cp properties/deprecated-since.json _site/properties/
+          for file in properties/*.csv; do
+            base=$(basename "$file")
+            if [[ "$base" =~ ^[0-9]+\.csv$ ]]; then
+              cp "$file" _site/properties/
+            fi
+          done
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

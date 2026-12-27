@@ -4,6 +4,18 @@ An index of all available properties in different releases of Trino.
 
 ## Usage
 
+### Web UI
+
+No Java or local build is required to browse property changes. Open the hosted
+GitHub Pages site at https://nineinchnick.github.io/trino-properties-index/ or
+serve the repository locally over HTTP (for example `python3 -m http.server` in
+the repository root and open `http://localhost:8000/`). Pick a source version
+lower than the target version to load only the per-version CSV files in that
+range, filter by status (`removed`, `deprecated`, `added`), connector, or search
+text, and jump directly to the matching Trino release notes.
+
+### Local CLI and scanner build
+
 Install correct Java version (see `.java-version`) and make sure the `JAVA_HOME` 
 environmental variable is set correctly.
 

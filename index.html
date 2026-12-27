@@ -1,0 +1,1130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Trino Properties Index</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #ffffff;
+      --bg-subtle: #f6f8fa;
+      --border: #d0d7de;
+      --text: #1f2328;
+      --text-muted: #59636e;
+      --accent: #0969da;
+      --accent-fg: #ffffff;
+      --removed-bg: #ffebe9;
+      --removed-fg: #cf222e;
+      --deprecated-bg: #fff8c5;
+      --deprecated-fg: #9a6700;
+      --added-bg: #dafbe1;
+      --added-fg: #1a7f37;
+      --core-bg: #eaeef2;
+      --core-fg: #24292f;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d1117;
+        --bg-subtle: #161b22;
+        --border: #30363d;
+        --text: #e6edf3;
+        --text-muted: #8b949e;
+        --accent: #58a6ff;
+        --accent-fg: #0d1117;
+        --removed-bg: #490202;
+        --removed-fg: #ff7b72;
+        --deprecated-bg: #3b2e00;
+        --deprecated-fg: #e3b341;
+        --added-bg: #0f3d1d;
+        --added-fg: #56d364;
+        --core-bg: #21262d;
+        --core-fg: #c9d1d9;
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 2rem 1.25rem 4rem;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      line-height: 1.5;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    main {
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+
+    header {
+      margin-bottom: 1.5rem;
+    }
+
+    h1 {
+      margin: 0 0 0.25rem;
+      font-size: 1.75rem;
+    }
+
+    .subtitle {
+      margin: 0;
+      color: var(--text-muted);
+    }
+
+    a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+
+    a:hover {
+      text-decoration: underline;
+    }
+
+    .panel {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem 1.25rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem 1rem;
+      align-items: flex-end;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+      min-width: 140px;
+    }
+
+    .field.grow {
+      flex: 1 1 220px;
+    }
+
+    label {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    select, input[type="search"], button {
+      font: inherit;
+      padding: 0.45rem 0.65rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--accent-fg);
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    button.primary:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
+
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem 1.25rem;
+      align-items: center;
+      margin-top: 0.9rem;
+      padding-top: 0.9rem;
+      border-top: 1px solid var(--border);
+    }
+
+    .checkbox-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-weight: 500;
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    .status-line {
+      margin: 0 0 1rem;
+      font-size: 0.95rem;
+      color: var(--text-muted);
+    }
+
+    .status-line.error {
+      color: var(--removed-fg);
+      font-weight: 600;
+    }
+
+    .version-group {
+      margin-bottom: 1.5rem;
+    }
+
+    .version-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin: 0 0 0.5rem;
+      padding-bottom: 0.35rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .version-header h2 {
+      margin: 0;
+      font-size: 1.15rem;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.92rem;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 0.5rem 0.65rem;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    th {
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--text-muted);
+    }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas, monospace;
+      font-size: 0.88em;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 0.1rem 0.45rem;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .badge-removed {
+      background: var(--removed-bg);
+      color: var(--removed-fg);
+    }
+
+    .badge-deprecated {
+      background: var(--deprecated-bg);
+      color: var(--deprecated-fg);
+    }
+
+    .badge-added {
+      background: var(--added-bg);
+      color: var(--added-fg);
+    }
+
+    .badge-plugin {
+      background: var(--core-bg);
+      color: var(--core-fg);
+      font-family: ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas, monospace;
+    }
+
+    .description {
+      color: var(--text-muted);
+      overflow-wrap: anywhere;
+    }
+
+    .empty {
+      padding: 2rem;
+      text-align: center;
+      color: var(--text-muted);
+      border: 1px dashed var(--border);
+      border-radius: 8px;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Trino Properties Index</h1>
+      <p class="subtitle">Compare configuration properties between Trino releases, with direct links to release notes.</p>
+    </header>
+
+    <section class="panel">
+      <form id="diff-form">
+        <div class="controls">
+          <div class="field">
+            <label for="source">Source version</label>
+            <select id="source" name="source" required></select>
+          </div>
+          <div class="field">
+            <label for="target">Target version</label>
+            <select id="target" name="target" required></select>
+          </div>
+          <div class="field">
+            <label for="plugin">Connector / plugin</label>
+            <select id="plugin" name="plugin">
+              <option value="">All</option>
+            </select>
+          </div>
+          <div class="field grow">
+            <label for="search">Filter properties</label>
+            <input id="search" name="search" type="search" placeholder="Search name or description...">
+          </div>
+          <div class="field">
+            <button id="compare-btn" class="primary" type="submit">Compare</button>
+          </div>
+        </div>
+        <div class="filters">
+          <label class="checkbox-label">
+            <input type="checkbox" id="show-removed" checked>
+            <span class="badge badge-removed">Removed</span>
+            <span id="count-removed">(0)</span>
+          </label>
+          <label class="checkbox-label">
+            <input type="checkbox" id="show-deprecated" checked>
+            <span class="badge badge-deprecated">Deprecated</span>
+            <span id="count-deprecated">(0)</span>
+          </label>
+          <label class="checkbox-label">
+            <input type="checkbox" id="show-added" checked>
+            <span class="badge badge-added">Added</span>
+            <span id="count-added">(0)</span>
+          </label>
+        </div>
+      </form>
+    </section>
+
+    <p id="status" class="status-line" role="status" aria-live="polite" aria-atomic="true">Loading indexed Trino versions...</p>
+    <div id="results"></div>
+  </main>
+
+  <script>
+    const EXPECTED_HEADER = "version,jar,plugin,config,description,is_deprecated";
+    const FETCH_CONCURRENCY = 8;
+    const MAX_CACHE_VERSIONS = 32;
+    const PROGRESS_THROTTLE_MS = 250;
+    const SEARCH_DEBOUNCE_MS = 120;
+    const VALID_STATUSES = new Set(["removed", "deprecated", "added"]);
+
+    const versionCache = new Map();
+    const internPool = new Map();
+    let availableVersions = [];
+    let deprecatedSinceIndex = {};
+    let currentDiff = [];
+    let hasValidDiff = false;
+    let activeCompareId = 0;
+    let activeAbortController = null;
+    let requestedPlugin = "";
+    let lastProgressAnnouncement = 0;
+    let searchDebounceTimer = null;
+
+    const formEl = document.getElementById("diff-form");
+    const sourceEl = document.getElementById("source");
+    const targetEl = document.getElementById("target");
+    const pluginEl = document.getElementById("plugin");
+    const searchEl = document.getElementById("search");
+    const compareBtn = document.getElementById("compare-btn");
+    const showRemovedEl = document.getElementById("show-removed");
+    const showDeprecatedEl = document.getElementById("show-deprecated");
+    const showAddedEl = document.getElementById("show-added");
+    const countRemovedEl = document.getElementById("count-removed");
+    const countDeprecatedEl = document.getElementById("count-deprecated");
+    const countAddedEl = document.getElementById("count-added");
+    const statusEl = document.getElementById("status");
+    const resultsEl = document.getElementById("results");
+
+    function releaseNotesUrl(version) {
+      return `https://trino.io/docs/current/release/release-${version}.html`;
+    }
+
+    function intern(str) {
+      if (!str) {
+        return "";
+      }
+      const existing = internPool.get(str);
+      if (existing !== undefined) {
+        return existing;
+      }
+      if (internPool.size > 4096) {
+        internPool.clear();
+      }
+      internPool.set(str, str);
+      return str;
+    }
+
+    function setStatus(message, isError = false) {
+      statusEl.textContent = message;
+      statusEl.className = isError ? "status-line error" : "status-line";
+      statusEl.setAttribute("role", isError ? "alert" : "status");
+      statusEl.setAttribute("aria-live", isError ? "assertive" : "polite");
+    }
+
+    function getCachedVersion(version) {
+      if (!versionCache.has(version)) {
+        return undefined;
+      }
+      const entry = versionCache.get(version);
+      versionCache.delete(version);
+      versionCache.set(version, entry);
+      return entry;
+    }
+
+    function putCachedVersion(version, parsed) {
+      if (versionCache.has(version)) {
+        versionCache.delete(version);
+      }
+      versionCache.set(version, parsed);
+      while (versionCache.size > MAX_CACHE_VERSIONS) {
+        const oldestKey = versionCache.keys().next().value;
+        versionCache.delete(oldestKey);
+      }
+    }
+
+    function parseCsv(text, expectedVersion = null, filename = "CSV") {
+      if (!text || !text.trim()) {
+        throw new Error(`${filename} is empty.`);
+      }
+
+      const entries = new Map();
+      let row = [];
+      let field = "";
+      let inQuotes = false;
+      let rowIndex = 0;
+
+      function finishRow() {
+        if (row.length === 1 && row[0] === "") {
+          row = [];
+          return;
+        }
+        if (rowIndex === 0) {
+          const header = row.map(col => col.trim()).join(",");
+          if (header !== EXPECTED_HEADER) {
+            throw new Error(`${filename} has an unexpected CSV header.`);
+          }
+          rowIndex++;
+          row = [];
+          return;
+        }
+        if (row.length !== 6) {
+          throw new Error(`${filename} has malformed row ${rowIndex + 1} (expected 6 columns, got ${row.length}).`);
+        }
+        const [ver, , rawPlugin, rawConfig, description, rawDeprecated] = row;
+        if (expectedVersion !== null && ver.trim() !== String(expectedVersion)) {
+          throw new Error(`${filename} contains unexpected version '${ver}' on row ${rowIndex + 1}.`);
+        }
+        const config = rawConfig.trim();
+        if (config) {
+          const plugin = intern(rawPlugin.trim());
+          const key = `${plugin}\0${config}`;
+          const deprecated = rawDeprecated.trim().toLowerCase() === "true";
+          const existing = entries.get(key);
+          if (!existing) {
+            entries.set(key, { plugin, config, description, deprecated });
+          } else {
+            if (deprecated) {
+              existing.deprecated = true;
+            }
+            if (!existing.description && description) {
+              existing.description = description;
+            }
+          }
+        }
+        rowIndex++;
+        row = [];
+      }
+
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        if (inQuotes) {
+          if (ch === '"') {
+            if (text[i + 1] === '"') {
+              field += '"';
+              i++;
+            } else {
+              inQuotes = false;
+            }
+          } else {
+            field += ch;
+          }
+        } else if (ch === '"') {
+          if (field !== "") {
+            throw new Error(`${filename} has an unexpected quote on row ${rowIndex + 1}.`);
+          }
+          inQuotes = true;
+        } else if (ch === ",") {
+          row.push(field);
+          field = "";
+        } else if (ch === "\n") {
+          row.push(field);
+          field = "";
+          finishRow();
+        } else if (ch !== "\r") {
+          field += ch;
+        }
+      }
+
+      if (inQuotes) {
+        throw new Error(`${filename} has an unterminated quoted field.`);
+      }
+      if (field !== "" || row.length > 0) {
+        row.push(field);
+        finishRow();
+      }
+
+      if (rowIndex === 0) {
+        throw new Error(`${filename} is missing its CSV header.`);
+      }
+      if (entries.size === 0) {
+        throw new Error(`${filename} contains no properties.`);
+      }
+      return entries;
+    }
+
+    async function fetchVersion(version, signal) {
+      const cached = getCachedVersion(version);
+      if (cached) {
+        return cached;
+      }
+      const filename = `properties/${version}.csv`;
+      const response = await fetch(filename, { signal });
+      if (!response.ok) {
+        throw new Error(`Failed to load ${filename} (HTTP ${response.status}).`);
+      }
+      const parsed = parseCsv(await response.text(), version, filename);
+      putCachedVersion(version, parsed);
+      return parsed;
+    }
+
+    async function loadVersionRange(versions, signal, onProgress) {
+      const results = new Array(versions.length);
+      const pendingIndices = [];
+      let completed = 0;
+
+      for (let i = 0; i < versions.length; i++) {
+        const cached = getCachedVersion(versions[i]);
+        if (cached) {
+          results[i] = { version: versions[i], entries: cached };
+          completed++;
+        } else {
+          pendingIndices.push(i);
+        }
+      }
+
+      if (pendingIndices.length === 0) {
+        return results;
+      }
+
+      const localController = new AbortController();
+      const onOuterAbort = () => localController.abort();
+      if (signal) {
+        if (signal.aborted) {
+          localController.abort();
+        } else {
+          signal.addEventListener("abort", onOuterAbort, { once: true });
+        }
+      }
+
+      let failed = false;
+      let cursor = 0;
+      onProgress(completed, versions.length, true);
+
+      async function worker() {
+        while (cursor < pendingIndices.length) {
+          if (failed || localController.signal.aborted) {
+            return;
+          }
+          const idx = pendingIndices[cursor++];
+          const version = versions[idx];
+          try {
+            const entries = await fetchVersion(version, localController.signal);
+            if (failed || localController.signal.aborted) {
+              return;
+            }
+            results[idx] = { version, entries };
+            completed++;
+            onProgress(completed, versions.length, completed === versions.length);
+          } catch (err) {
+            if (!failed) {
+              failed = true;
+              localController.abort();
+            }
+            throw err;
+          }
+        }
+      }
+
+      try {
+        const workers = Array.from(
+          { length: Math.min(FETCH_CONCURRENCY, pendingIndices.length) },
+          worker
+        );
+        await Promise.all(workers);
+      } finally {
+        if (signal) {
+          signal.removeEventListener("abort", onOuterAbort);
+        }
+      }
+
+      return results;
+    }
+
+    function lookupHistoricalDeprecatedSince(plugin, config) {
+      const pluginMap = deprecatedSinceIndex[plugin];
+      if (!pluginMap) {
+        return null;
+      }
+      const version = pluginMap[config];
+      return typeof version === "number" ? version : null;
+    }
+
+    function computeDiff(loadedVersions) {
+      const sourceVersion = loadedVersions[0].version;
+      const targetVersion = loadedVersions[loadedVersions.length - 1].version;
+      const sourceEntries = loadedVersions[0].entries;
+      const targetEntries = loadedVersions[loadedVersions.length - 1].entries;
+
+      const lastSeenIndex = new Map();
+      const firstSeenVersion = new Map();
+      const firstMeta = new Map();
+      const latestMeta = new Map();
+      const deprecatedRunStart = new Map();
+
+      for (let idx = 0; idx < loadedVersions.length; idx++) {
+        const { version, entries } = loadedVersions[idx];
+
+        for (const key of Array.from(deprecatedRunStart.keys())) {
+          const entry = entries.get(key);
+          if (!entry || !entry.deprecated) {
+            deprecatedRunStart.delete(key);
+          }
+        }
+
+        for (const [key, entry] of entries) {
+          if (!firstSeenVersion.has(key)) {
+            firstSeenVersion.set(key, version);
+            firstMeta.set(key, entry);
+          }
+          if (idx < loadedVersions.length - 1) {
+            lastSeenIndex.set(key, idx);
+          }
+          if (entry.deprecated && !deprecatedRunStart.has(key)) {
+            deprecatedRunStart.set(key, version);
+          }
+          latestMeta.set(key, entry);
+        }
+      }
+
+      const changes = [];
+
+      for (const [key, idx] of lastSeenIndex) {
+        if (targetEntries.has(key)) {
+          continue;
+        }
+        const meta = latestMeta.get(key);
+        const removalVersion = loadedVersions[idx + 1].version;
+        changes.push({
+          status: "removed",
+          version: removalVersion,
+          plugin: meta.plugin,
+          config: meta.config,
+          description: meta.description
+        });
+      }
+
+      for (const [key, addedVersion] of firstSeenVersion) {
+        if (sourceEntries.has(key)) {
+          continue;
+        }
+        const meta = firstMeta.get(key);
+        changes.push({
+          status: "added",
+          version: addedVersion,
+          plugin: meta.plugin,
+          config: meta.config,
+          description: meta.description
+        });
+      }
+
+      for (const [key, entry] of targetEntries) {
+        if (!entry.deprecated) {
+          continue;
+        }
+        let depVersion = deprecatedRunStart.get(key) ?? targetVersion;
+        if (depVersion === sourceVersion) {
+          const historical = lookupHistoricalDeprecatedSince(entry.plugin, entry.config);
+          if (historical !== null && historical <= sourceVersion) {
+            depVersion = historical;
+          }
+        }
+        changes.push({
+          status: "deprecated",
+          version: depVersion,
+          plugin: entry.plugin,
+          config: entry.config,
+          description: entry.description
+        });
+      }
+
+      const statusOrder = { removed: 0, deprecated: 1, added: 2 };
+      changes.sort((a, b) =>
+        a.version - b.version ||
+        statusOrder[a.status] - statusOrder[b.status] ||
+        a.plugin.localeCompare(b.plugin) ||
+        a.config.localeCompare(b.config)
+      );
+      return changes;
+    }
+
+    function updatePluginOptions(changes) {
+      const plugins = new Set();
+      let hasCore = false;
+      for (const item of changes) {
+        if (item.plugin === "") {
+          hasCore = true;
+        } else {
+          plugins.add(item.plugin);
+        }
+      }
+
+      pluginEl.innerHTML = "";
+      const allOption = document.createElement("option");
+      allOption.value = "";
+      allOption.textContent = "All";
+      pluginEl.appendChild(allOption);
+
+      if (hasCore || requestedPlugin === "__core__") {
+        const coreOption = document.createElement("option");
+        coreOption.value = "__core__";
+        coreOption.textContent = hasCore ? "Core (server)" : "Core (server, no changes)";
+        pluginEl.appendChild(coreOption);
+      }
+
+      const sortedPlugins = Array.from(plugins).sort();
+      for (const plugin of sortedPlugins) {
+        const option = document.createElement("option");
+        option.value = plugin;
+        option.textContent = plugin;
+        pluginEl.appendChild(option);
+      }
+
+      if (requestedPlugin && requestedPlugin !== "__core__" && !plugins.has(requestedPlugin)) {
+        const preserved = document.createElement("option");
+        preserved.value = requestedPlugin;
+        preserved.textContent = `${requestedPlugin} (no changes)`;
+        pluginEl.appendChild(preserved);
+      }
+
+      pluginEl.value = requestedPlugin;
+    }
+
+    function resetCounts() {
+      countRemovedEl.textContent = "(0)";
+      countDeprecatedEl.textContent = "(0)";
+      countAddedEl.textContent = "(0)";
+    }
+
+    function syncUrl() {
+      if (!sourceEl.value || !targetEl.value) {
+        return;
+      }
+      const params = new URLSearchParams();
+      params.set("source", sourceEl.value);
+      params.set("target", targetEl.value);
+      if (requestedPlugin) {
+        params.set("plugin", requestedPlugin);
+      }
+      if (searchEl.value.trim()) {
+        params.set("q", searchEl.value.trim());
+      }
+      const statuses = [];
+      if (showRemovedEl.checked) statuses.push("removed");
+      if (showDeprecatedEl.checked) statuses.push("deprecated");
+      if (showAddedEl.checked) statuses.push("added");
+      if (statuses.length !== 3) {
+        params.set("status", statuses.join(","));
+      }
+      const nextUrl = `${window.location.pathname}?${params.toString()}`;
+      window.history.replaceState(null, "", nextUrl);
+    }
+
+    function renderResults() {
+      if (!hasValidDiff) {
+        return;
+      }
+      syncUrl();
+
+      const pluginFilter = requestedPlugin;
+      const query = searchEl.value.trim().toLowerCase();
+
+      const matchingSearchAndPlugin = currentDiff.filter(item => {
+        if (pluginFilter === "__core__" && item.plugin !== "") {
+          return false;
+        }
+        if (pluginFilter && pluginFilter !== "__core__" && item.plugin !== pluginFilter) {
+          return false;
+        }
+        if (!query) {
+          return true;
+        }
+        return item.config.toLowerCase().includes(query)
+          || item.plugin.toLowerCase().includes(query)
+          || item.description.toLowerCase().includes(query);
+      });
+
+      const counts = { removed: 0, deprecated: 0, added: 0 };
+      for (const item of matchingSearchAndPlugin) {
+        counts[item.status]++;
+      }
+      countRemovedEl.textContent = `(${counts.removed})`;
+      countDeprecatedEl.textContent = `(${counts.deprecated})`;
+      countAddedEl.textContent = `(${counts.added})`;
+
+      const visible = matchingSearchAndPlugin.filter(item =>
+        (item.status === "removed" && showRemovedEl.checked) ||
+        (item.status === "deprecated" && showDeprecatedEl.checked) ||
+        (item.status === "added" && showAddedEl.checked)
+      );
+
+      setStatus(`Showing ${visible.length} changes between Trino ${sourceEl.value} and ${targetEl.value}.`);
+      resultsEl.innerHTML = "";
+
+      if (visible.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "empty";
+        empty.textContent = "No property changes match the current filters.";
+        resultsEl.appendChild(empty);
+        return;
+      }
+
+      const byVersion = new Map();
+      for (const item of visible) {
+        if (!byVersion.has(item.version)) {
+          byVersion.set(item.version, []);
+        }
+        byVersion.get(item.version).push(item);
+      }
+
+      const fragment = document.createDocumentFragment();
+      for (const [version, items] of byVersion) {
+        const section = document.createElement("section");
+        section.className = "version-group";
+
+        const header = document.createElement("div");
+        header.className = "version-header";
+
+        const headingId = `release-${version}`;
+        const heading = document.createElement("h2");
+        heading.id = headingId;
+        heading.textContent = `Trino ${version}`;
+        header.appendChild(heading);
+
+        const link = document.createElement("a");
+        link.href = releaseNotesUrl(version);
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = `Release ${version} notes`;
+        header.appendChild(link);
+        section.appendChild(header);
+
+        const tableWrap = document.createElement("div");
+        tableWrap.className = "table-wrap";
+
+        const table = document.createElement("table");
+        table.setAttribute("aria-labelledby", headingId);
+        table.innerHTML = "<thead><tr><th>Status</th><th>Connector</th><th>Property</th><th>Description</th></tr></thead>";
+        const tbody = document.createElement("tbody");
+
+        for (const item of items) {
+          const tr = document.createElement("tr");
+
+          const statusTd = document.createElement("td");
+          const statusBadge = document.createElement("span");
+          statusBadge.className = `badge badge-${item.status}`;
+          statusBadge.textContent = item.status;
+          statusTd.appendChild(statusBadge);
+          tr.appendChild(statusTd);
+
+          const pluginTd = document.createElement("td");
+          const pluginBadge = document.createElement("span");
+          pluginBadge.className = "badge badge-plugin";
+          pluginBadge.textContent = item.plugin || "core";
+          pluginTd.appendChild(pluginBadge);
+          tr.appendChild(pluginTd);
+
+          const configTd = document.createElement("td");
+          const code = document.createElement("code");
+          code.textContent = item.config;
+          configTd.appendChild(code);
+          tr.appendChild(configTd);
+
+          const descTd = document.createElement("td");
+          descTd.className = "description";
+          descTd.textContent = item.description;
+          tr.appendChild(descTd);
+
+          tbody.appendChild(tr);
+        }
+
+        table.appendChild(tbody);
+        tableWrap.appendChild(table);
+        section.appendChild(tableWrap);
+        fragment.appendChild(section);
+      }
+
+      resultsEl.appendChild(fragment);
+    }
+
+    async function runCompare() {
+      const compareId = ++activeCompareId;
+      if (activeAbortController) {
+        activeAbortController.abort();
+      }
+      const controller = new AbortController();
+      activeAbortController = controller;
+
+      hasValidDiff = false;
+      currentDiff = [];
+      resetCounts();
+      updatePluginOptions([]);
+      resultsEl.innerHTML = "";
+
+      const source = Number(sourceEl.value);
+      const target = Number(targetEl.value);
+      if (!Number.isInteger(source) || !Number.isInteger(target) || source >= target) {
+        compareBtn.disabled = false;
+        setStatus("Source version must be lower than target version.", true);
+        return;
+      }
+
+      const range = availableVersions.filter(v => v >= source && v <= target);
+      if (range.length < 2 || range[0] !== source || range[range.length - 1] !== target) {
+        compareBtn.disabled = false;
+        setStatus("Selected source or target version is not available in the index.", true);
+        return;
+      }
+
+      compareBtn.disabled = true;
+      lastProgressAnnouncement = 0;
+
+      try {
+        const loaded = await loadVersionRange(range, controller.signal, (done, total, force) => {
+          if (compareId !== activeCompareId) {
+            return;
+          }
+          const now = Date.now();
+          if (force || now - lastProgressAnnouncement >= PROGRESS_THROTTLE_MS) {
+            lastProgressAnnouncement = now;
+            setStatus(`Loading ${done} / ${total} Trino release files...`);
+          }
+        });
+        if (compareId !== activeCompareId) {
+          return;
+        }
+        currentDiff = computeDiff(loaded);
+        hasValidDiff = true;
+        updatePluginOptions(currentDiff);
+        renderResults();
+      } catch (err) {
+        if (compareId !== activeCompareId) {
+          return;
+        }
+        if (err && err.name === "AbortError") {
+          return;
+        }
+        hasValidDiff = false;
+        currentDiff = [];
+        resetCounts();
+        resultsEl.innerHTML = "";
+        setStatus(err && err.message ? err.message : "Failed to load property files.", true);
+      } finally {
+        if (compareId === activeCompareId) {
+          compareBtn.disabled = false;
+        }
+      }
+    }
+
+    function populateVersionSelect(selectEl, versions) {
+      selectEl.innerHTML = "";
+      for (const version of versions) {
+        const option = document.createElement("option");
+        option.value = String(version);
+        option.textContent = String(version);
+        selectEl.appendChild(option);
+      }
+    }
+
+    function parseVersionParam(rawValue) {
+      if (!/^[0-9]+$/.test(rawValue)) {
+        return null;
+      }
+      const parsed = Number(rawValue);
+      return availableVersions.includes(parsed) ? parsed : null;
+    }
+
+    function applyStatusParam(rawStatus) {
+      if (rawStatus.trim() === "") {
+        showRemovedEl.checked = false;
+        showDeprecatedEl.checked = false;
+        showAddedEl.checked = false;
+        return;
+      }
+      const parts = rawStatus
+        .split(",")
+        .map(s => s.trim().toLowerCase())
+        .filter(s => VALID_STATUSES.has(s));
+      if (parts.length === 0) {
+        return;
+      }
+      const allowed = new Set(parts);
+      showRemovedEl.checked = allowed.has("removed");
+      showDeprecatedEl.checked = allowed.has("deprecated");
+      showAddedEl.checked = allowed.has("added");
+    }
+
+    async function init() {
+      try {
+        const [versionsResponse, deprecatedResponse] = await Promise.all([
+          fetch("properties/versions.json"),
+          fetch("properties/deprecated-since.json").catch(() => null)
+        ]);
+        if (!versionsResponse.ok) {
+          throw new Error(`Failed to load properties/versions.json (HTTP ${versionsResponse.status})`);
+        }
+        const rawVersions = await versionsResponse.json();
+        if (!Array.isArray(rawVersions)) {
+          throw new Error("properties/versions.json must contain a JSON array.");
+        }
+        availableVersions = Array.from(
+          new Set(rawVersions.map(Number).filter(v => Number.isInteger(v) && v > 0))
+        ).sort((a, b) => a - b);
+
+        if (deprecatedResponse && deprecatedResponse.ok) {
+          const parsedDep = await deprecatedResponse.json();
+          if (parsedDep && typeof parsedDep === "object" && !Array.isArray(parsedDep)) {
+            deprecatedSinceIndex = parsedDep;
+          }
+        }
+      } catch (err) {
+        const hint = window.location.protocol === "file:"
+          ? " Serve this repository over HTTP (for example: python3 -m http.server) so the browser can fetch CSV files."
+          : "";
+        setStatus(`${err.message}.${hint}`, true);
+        return;
+      }
+
+      if (availableVersions.length < 2) {
+        sourceEl.disabled = true;
+        targetEl.disabled = true;
+        compareBtn.disabled = true;
+        setStatus("At least two indexed Trino versions are required to compare.", true);
+        return;
+      }
+
+      populateVersionSelect(sourceEl, availableVersions);
+      populateVersionSelect(targetEl, availableVersions);
+
+      const params = new URLSearchParams(window.location.search);
+      if (params.has("q")) {
+        searchEl.value = params.get("q");
+      }
+      if (params.has("status")) {
+        applyStatusParam(params.get("status"));
+      }
+      if (params.has("plugin")) {
+        requestedPlugin = params.get("plugin");
+      }
+
+      const defaultTarget = availableVersions[availableVersions.length - 1];
+      const defaultSource = availableVersions[availableVersions.length - 2];
+
+      const hasSourceParam = params.has("source");
+      const hasTargetParam = params.has("target");
+      const parsedSource = hasSourceParam ? parseVersionParam(params.get("source")) : null;
+      const parsedTarget = hasTargetParam ? parseVersionParam(params.get("target")) : null;
+
+      if (hasSourceParam && parsedSource === null) {
+        sourceEl.value = String(defaultSource);
+        targetEl.value = String(parsedTarget ?? defaultTarget);
+        updatePluginOptions([]);
+        setStatus(`Source version '${params.get("source")}' is not in the index.`, true);
+        return;
+      }
+      if (hasTargetParam && parsedTarget === null) {
+        sourceEl.value = String(parsedSource ?? defaultSource);
+        targetEl.value = String(defaultTarget);
+        updatePluginOptions([]);
+        setStatus(`Target version '${params.get("target")}' is not in the index.`, true);
+        return;
+      }
+
+      let resolvedSource;
+      let resolvedTarget;
+      if (hasSourceParam && hasTargetParam) {
+        resolvedSource = parsedSource;
+        resolvedTarget = parsedTarget;
+      } else if (hasTargetParam) {
+        resolvedTarget = parsedTarget;
+        const targetIdx = availableVersions.indexOf(resolvedTarget);
+        resolvedSource = targetIdx > 0 ? availableVersions[targetIdx - 1] : availableVersions[0];
+      } else if (hasSourceParam) {
+        resolvedSource = parsedSource;
+        const sourceIdx = availableVersions.indexOf(resolvedSource);
+        resolvedTarget = sourceIdx < availableVersions.length - 1
+          ? availableVersions[sourceIdx + 1]
+          : availableVersions[availableVersions.length - 1];
+      } else {
+        resolvedSource = defaultSource;
+        resolvedTarget = defaultTarget;
+      }
+
+      sourceEl.value = String(resolvedSource);
+      targetEl.value = String(resolvedTarget);
+
+      await runCompare();
+    }
+
+    formEl.addEventListener("submit", event => {
+      event.preventDefault();
+      runCompare();
+    });
+    sourceEl.addEventListener("change", runCompare);
+    targetEl.addEventListener("change", runCompare);
+    pluginEl.addEventListener("change", () => {
+      requestedPlugin = pluginEl.value;
+      renderResults();
+    });
+    searchEl.addEventListener("input", () => {
+      clearTimeout(searchDebounceTimer);
+      searchDebounceTimer = setTimeout(renderResults, SEARCH_DEBOUNCE_MS);
+    });
+    showRemovedEl.addEventListener("change", renderResults);
+    showDeprecatedEl.addEventListener("change", renderResults);
+    showAddedEl.addEventListener("change", renderResults);
+
+    init();
+  </script>
+</body>
+</html>
