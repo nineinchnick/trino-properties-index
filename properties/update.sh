@@ -13,7 +13,7 @@ Extract Trino configuration properties
 EOF
 }
 
-SOURCE=372
+SOURCE=
 TARGET=
 
 while getopts ":s:t:h" OPTKEY; do
@@ -52,7 +52,15 @@ shift $((OPTIND - 1))
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" &>/dev/null && pwd)"
 cd "$SCRIPT_DIR" || exit 1
 
-local_repo=$(mvn -B help:evaluate -Dexpression=settings.localRepository -q -DforceStdout)
+if [ -z "$SOURCE" ]; then
+    latest=$(ls [0-9]*.csv 2>/dev/null | sed 's/\.csv$//' | sort -n | tail -n 1 || true)
+    if [ -n "$latest" ]; then
+        SOURCE=$((latest + 1))
+    else
+        SOURCE=372
+    fi
+fi
+
 cmd=(../target/trino-properties-index-*-executable.jar)
 if [ "${#cmd[@]}" -eq 0 ]; then
     echo >&2 "ERROR: missing properties scanner executable, run mvn package"
@@ -62,31 +70,39 @@ elif [ "${#cmd[@]}" -gt 1 ]; then
     exit 2
 fi
 
+local_repo=
 version=$SOURCE
-artifact=io.trino:trino-server:${version}:tar.gz
 while [ -z "$TARGET" ] || [ "$version" -le "$TARGET" ]; do
+    properties="$version".csv
+    if [ -f "$properties" ]; then
+        ((version++))
+        continue
+    fi
     if [ "$version" -ge 477 ]; then
         trino_server="../target/trino-server-${version}.tar.gz"
         if ! curl -fLsS -o "$trino_server" "https://github.com/trinodb/trino/releases/download/$version/trino-server-$version.tar.gz"; then
+            rm -f "$trino_server"
             break
         fi
+        ${cmd[0]} "$trino_server" >"$properties"
+        rm -f "$trino_server"
     else
+        if [ -z "$local_repo" ]; then
+            local_repo=$(../mvnw -B help:evaluate -Dexpression=settings.localRepository -q -DforceStdout)
+        fi
+        artifact=io.trino:trino-server:${version}:tar.gz
         trino_server="$local_repo/io/trino/trino-server/${version}/trino-server-${version}.tar.gz"
-        if ! mvn -q -C dependency:get -Dtransitive=false "-Dartifact=$artifact"; then
+        if ! ../mvnw -q -C dependency:get -Dtransitive=false "-Dartifact=$artifact"; then
             break
         fi
-    fi
-    properties="$version".csv
-    if [ ! -f "$properties" ]; then
         ${cmd[0]} "$trino_server" >"$properties"
     fi
     ((version++))
-    artifact=io.trino:trino-server:${version}:tar.gz
 done
 
 # combine all properties into one file
 properties=properties.csv
 echo >"$properties" "version,jar,plugin,config,description,is_deprecated"
-for file in ???.csv; do
+while IFS= read -r file; do
     tail -n +2 "$file" >>"$properties"
-done
+done < <(ls [0-9]*.csv | sort -V)

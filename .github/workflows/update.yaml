@@ -1,6 +1,8 @@
 name: Update
 
 on:
+  schedule:
+    - cron: '0 6 * * 1'
   workflow_dispatch:
     inputs:
       source:
@@ -9,6 +11,9 @@ on:
       target:
         description: 'Target version'
         required: false
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -24,6 +29,11 @@ jobs:
           cache: 'maven'
       - name: Build with Maven
         run: ./mvnw -B package
+      - name: Record latest indexed version
+        id: versions
+        run: |
+          prev_latest=$(ls properties/[0-9]*.csv | sed 's|properties/||;s|\.csv$||' | sort -n | tail -n 1)
+          echo "prev_latest=$prev_latest" >> "$GITHUB_OUTPUT"
       - name: Update
         run:
           bash -x ./properties/update.sh ${{ inputs.source && format('-s {0}', inputs.source) }} ${{ inputs.target && format('-t {0}', inputs.target) }}
@@ -32,8 +42,24 @@ jobs:
           git config user.name 'GitHub Automation'
           git config user.email ''
           git add --all properties/
+          if git diff --cached --quiet; then
+            echo "No new Trino versions to commit."
+            exit 0
+          fi
           git commit -m "Update properties"
           git push
       - name: Report
-        run:
-          bash -x ./report.sh ${{ inputs.source && format('-s {0}', inputs.source) }} ${{ inputs.target && format('-t {0}', inputs.target) }}
+        run: |
+          report_source="${{ inputs.source }}"
+          report_target="${{ inputs.target }}"
+          if [ -z "$report_source" ]; then
+            report_source="${{ steps.versions.outputs.prev_latest }}"
+          fi
+          if [ -z "$report_target" ]; then
+            report_target=$(ls properties/[0-9]*.csv | sed 's|properties/||;s|\.csv$||' | sort -n | tail -n 1)
+          fi
+          if [ "$report_source" -lt "$report_target" ]; then
+            bash -x ./report.sh -s "$report_source" -t "$report_target"
+          else
+            echo "No new Trino versions between $report_source and $report_target."
+          fi
