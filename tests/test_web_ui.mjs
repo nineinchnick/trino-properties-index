@@ -8,7 +8,7 @@ import { execFileSync } from "node:child_process";
 
 const REPO_ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 const HTML_TEXT = fs.readFileSync(path.join(REPO_ROOT, "index.html"), "utf8");
-const SCRIPT_TEXT = HTML_TEXT.match(/<script>([\s\S]*?)<\/script>/)[1];
+const SCRIPT_TEXT = HTML_TEXT.match(/<script id="app-script">([\s\S]*?)<\/script>/)[1];
 
 function createFakeElement(tag = "div") {
   const el = {
@@ -87,9 +87,12 @@ function bootApp({ search = "", fetchImpl, protocol = "https:" }) {
     ["count-already-deprecated", createFakeElement("span")],
     ["count-added", createFakeElement("span")],
     ["status", createFakeElement("p")],
-    ["results", createFakeElement("div")]
+    ["results", createFakeElement("div")],
+    ["meta-pill", createFakeElement("span")],
+    ["theme-toggle", createFakeElement("button")]
   ]);
 
+  const storage = new Map();
   let replacedUrl = null;
   const timers = [];
   const sandbox = {
@@ -106,6 +109,11 @@ function bootApp({ search = "", fetchImpl, protocol = "https:" }) {
     Error,
     console,
     fetch: fetchImpl,
+    localStorage: {
+      getItem: k => (storage.has(k) ? storage.get(k) : null),
+      setItem: (k, v) => storage.set(k, String(v)),
+      removeItem: k => storage.delete(k)
+    },
     setTimeout(fn) {
       timers.push(fn);
       return timers.length;
@@ -117,9 +125,12 @@ function bootApp({ search = "", fetchImpl, protocol = "https:" }) {
         replaceState(_s, _t, url) {
           replacedUrl = url;
         }
-      }
+      },
+      matchMedia: () => ({ matches: false, addEventListener() {} }),
+      addEventListener() {}
     },
     document: {
+      documentElement: { dataset: {} },
       getElementById(id) {
         return elements.get(id);
       },
@@ -438,6 +449,24 @@ function makeResponse(body, status = 200) {
     "": { "dep.opt": 480 }
   });
   fs.rmSync(tmpDir, { recursive: true, force: true });
+}
+
+// 8. Theme toggle persists under shared trino-index-theme key
+{
+  const { sandbox, elements } = bootApp({ fetchImpl: async () => makeResponse([]) });
+  const toggle = elements.get("theme-toggle");
+  assert.equal(sandbox.getEffectiveTheme(), "dark");
+  assert.equal(toggle.textContent, "Light theme");
+
+  await toggle.trigger("click");
+  assert.equal(sandbox.document.documentElement.dataset.theme, "light");
+  assert.equal(sandbox.localStorage.getItem("trino-index-theme"), "light");
+  assert.equal(toggle.textContent, "Dark theme");
+
+  await toggle.trigger("click");
+  assert.equal(sandbox.document.documentElement.dataset.theme, "dark");
+  assert.equal(sandbox.localStorage.getItem("trino-index-theme"), "dark");
+  assert.equal(toggle.textContent, "Light theme");
 }
 
 console.log("ALL WEB UI TESTS PASSED!");
