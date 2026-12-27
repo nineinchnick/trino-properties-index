@@ -18,6 +18,8 @@
       --removed-fg: #cf222e;
       --deprecated-bg: #fff8c5;
       --deprecated-fg: #9a6700;
+      --already-deprecated-bg: #f3e8ff;
+      --already-deprecated-fg: #6e40c9;
       --added-bg: #dafbe1;
       --added-fg: #1a7f37;
       --core-bg: #eaeef2;
@@ -37,6 +39,8 @@
         --removed-fg: #ff7b72;
         --deprecated-bg: #3b2e00;
         --deprecated-fg: #e3b341;
+        --already-deprecated-bg: #2e1f47;
+        --already-deprecated-fg: #d2a8ff;
         --added-bg: #0f3d1d;
         --added-fg: #56d364;
         --core-bg: #21262d;
@@ -240,6 +244,11 @@
       color: var(--deprecated-fg);
     }
 
+    .badge-already-deprecated {
+      background: var(--already-deprecated-bg);
+      color: var(--already-deprecated-fg);
+    }
+
     .badge-added {
       background: var(--added-bg);
       color: var(--added-fg);
@@ -309,6 +318,11 @@
             <span id="count-deprecated">(0)</span>
           </label>
           <label class="checkbox-label">
+            <input type="checkbox" id="show-already-deprecated">
+            <span class="badge badge-already-deprecated">Already deprecated</span>
+            <span id="count-already-deprecated">(0)</span>
+          </label>
+          <label class="checkbox-label">
             <input type="checkbox" id="show-added" checked>
             <span class="badge badge-added">Added</span>
             <span id="count-added">(0)</span>
@@ -327,7 +341,7 @@
     const MAX_CACHE_VERSIONS = 32;
     const PROGRESS_THROTTLE_MS = 250;
     const SEARCH_DEBOUNCE_MS = 120;
-    const VALID_STATUSES = new Set(["removed", "deprecated", "added"]);
+    const VALID_STATUSES = new Set(["removed", "deprecated", "already-deprecated", "added"]);
 
     const versionCache = new Map();
     const internPool = new Map();
@@ -349,9 +363,11 @@
     const compareBtn = document.getElementById("compare-btn");
     const showRemovedEl = document.getElementById("show-removed");
     const showDeprecatedEl = document.getElementById("show-deprecated");
+    const showAlreadyDeprecatedEl = document.getElementById("show-already-deprecated");
     const showAddedEl = document.getElementById("show-added");
     const countRemovedEl = document.getElementById("count-removed");
     const countDeprecatedEl = document.getElementById("count-deprecated");
+    const countAlreadyDeprecatedEl = document.getElementById("count-already-deprecated");
     const countAddedEl = document.getElementById("count-added");
     const statusEl = document.getElementById("status");
     const resultsEl = document.getElementById("results");
@@ -679,8 +695,9 @@
             depVersion = historical;
           }
         }
+        const status = depVersion > sourceVersion ? "deprecated" : "already-deprecated";
         changes.push({
-          status: "deprecated",
+          status,
           version: depVersion,
           plugin: entry.plugin,
           config: entry.config,
@@ -688,7 +705,7 @@
         });
       }
 
-      const statusOrder = { removed: 0, deprecated: 1, added: 2 };
+      const statusOrder = { removed: 0, deprecated: 1, "already-deprecated": 2, added: 3 };
       changes.sort((a, b) =>
         a.version - b.version ||
         statusOrder[a.status] - statusOrder[b.status] ||
@@ -743,6 +760,7 @@
     function resetCounts() {
       countRemovedEl.textContent = "(0)";
       countDeprecatedEl.textContent = "(0)";
+      countAlreadyDeprecatedEl.textContent = "(0)";
       countAddedEl.textContent = "(0)";
     }
 
@@ -762,8 +780,13 @@
       const statuses = [];
       if (showRemovedEl.checked) statuses.push("removed");
       if (showDeprecatedEl.checked) statuses.push("deprecated");
+      if (showAlreadyDeprecatedEl.checked) statuses.push("already-deprecated");
       if (showAddedEl.checked) statuses.push("added");
-      if (statuses.length !== 3) {
+      const isDefaultStatuses = showRemovedEl.checked
+        && showDeprecatedEl.checked
+        && !showAlreadyDeprecatedEl.checked
+        && showAddedEl.checked;
+      if (!isDefaultStatuses) {
         params.set("status", statuses.join(","));
       }
       const nextUrl = `${window.location.pathname}?${params.toString()}`;
@@ -794,17 +817,19 @@
           || item.description.toLowerCase().includes(query);
       });
 
-      const counts = { removed: 0, deprecated: 0, added: 0 };
+      const counts = { removed: 0, deprecated: 0, "already-deprecated": 0, added: 0 };
       for (const item of matchingSearchAndPlugin) {
         counts[item.status]++;
       }
       countRemovedEl.textContent = `(${counts.removed})`;
       countDeprecatedEl.textContent = `(${counts.deprecated})`;
+      countAlreadyDeprecatedEl.textContent = `(${counts["already-deprecated"]})`;
       countAddedEl.textContent = `(${counts.added})`;
 
       const visible = matchingSearchAndPlugin.filter(item =>
         (item.status === "removed" && showRemovedEl.checked) ||
         (item.status === "deprecated" && showDeprecatedEl.checked) ||
+        (item.status === "already-deprecated" && showAlreadyDeprecatedEl.checked) ||
         (item.status === "added" && showAddedEl.checked)
       );
 
@@ -988,6 +1013,7 @@
       if (rawStatus.trim() === "") {
         showRemovedEl.checked = false;
         showDeprecatedEl.checked = false;
+        showAlreadyDeprecatedEl.checked = false;
         showAddedEl.checked = false;
         return;
       }
@@ -1001,6 +1027,7 @@
       const allowed = new Set(parts);
       showRemovedEl.checked = allowed.has("removed");
       showDeprecatedEl.checked = allowed.has("deprecated");
+      showAlreadyDeprecatedEl.checked = allowed.has("already-deprecated");
       showAddedEl.checked = allowed.has("added");
     }
 
@@ -1122,6 +1149,7 @@
     });
     showRemovedEl.addEventListener("change", renderResults);
     showDeprecatedEl.addEventListener("change", renderResults);
+    showAlreadyDeprecatedEl.addEventListener("change", renderResults);
     showAddedEl.addEventListener("change", renderResults);
 
     init();

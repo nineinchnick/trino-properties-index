@@ -80,9 +80,11 @@ function bootApp({ search = "", fetchImpl, protocol = "https:" }) {
     ["compare-btn", createFakeElement("button")],
     ["show-removed", createFakeElement("input")],
     ["show-deprecated", createFakeElement("input")],
+    ["show-already-deprecated", Object.assign(createFakeElement("input"), { checked: false })],
     ["show-added", createFakeElement("input")],
     ["count-removed", createFakeElement("span")],
     ["count-deprecated", createFakeElement("span")],
+    ["count-already-deprecated", createFakeElement("span")],
     ["count-added", createFakeElement("span")],
     ["status", createFakeElement("p")],
     ["results", createFakeElement("div")]
@@ -219,10 +221,12 @@ function makeResponse(body, status = 200) {
   await sandbox.init();
   assert.equal(elements.get("count-added").textContent, "(1)");
   assert.equal(elements.get("count-removed").textContent, "(1)");
-  assert.equal(elements.get("count-deprecated").textContent, "(1)");
+  assert.equal(elements.get("count-deprecated").textContent, "(0)");
+  assert.equal(elements.get("count-already-deprecated").textContent, "(1)");
 
+  // Pre-existing deprecations from <= source are hidden by default so 401->405 only shows 403/405
   const statusText = elements.get("status").textContent;
-  assert.match(statusText, /Showing 3 changes between Trino 401 and 405/);
+  assert.match(statusText, /Showing 2 changes between Trino 401 and 405/);
   const diff = sandbox.computeDiff([
     { version: 401, entries: sandbox.parseCsv(files["properties/401.csv"], 401) },
     { version: 403, entries: sandbox.parseCsv(files["properties/403.csv"], 403) },
@@ -231,7 +235,7 @@ function makeResponse(body, status = 200) {
   assert.deepEqual(
     Array.from(diff, d => [d.status, d.version, d.plugin, d.config]),
     [
-      ["deprecated", 400, "", "old.dep"],
+      ["already-deprecated", 400, "", "old.dep"],
       ["added", 403, "memsql", "transient.prop"],
       ["removed", 405, "memsql", "transient.prop"]
     ]
@@ -383,6 +387,7 @@ function makeResponse(body, status = 200) {
     await sandbox.init();
     assert.equal(elements.get("show-removed").checked, false);
     assert.equal(elements.get("show-deprecated").checked, false);
+    assert.equal(elements.get("show-already-deprecated").checked, false);
     assert.equal(elements.get("show-added").checked, false);
   }
 
