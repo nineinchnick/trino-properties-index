@@ -87,36 +87,55 @@ fi
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" &>/dev/null && pwd)"
 cd "$SCRIPT_DIR" || exit 1
 
-if [ ! -f "properties/properties.csv" ]; then
-    echo >&2 "ERROR: Missing properties/properties.csv index."
+if [ ! -f "properties/${SOURCE}.csv" ]; then
+    echo >&2 "ERROR: Source version '$SOURCE' not found (missing properties/${SOURCE}.csv)."
     exit 1
 fi
 
-if ! grep -q "^${SOURCE}," properties/properties.csv; then
-    echo >&2 "ERROR: Source version '$SOURCE' not found in properties/properties.csv."
+if [ ! -f "properties/${TARGET}.csv" ]; then
+    echo >&2 "ERROR: Target version '$TARGET' not found (missing properties/${TARGET}.csv)."
     exit 1
 fi
 
-if ! grep -q "^${TARGET}," properties/properties.csv; then
-    echo >&2 "ERROR: Target version '$TARGET' not found in properties/properties.csv."
-    exit 1
-fi
+PROPERTIES_CSV=$(mktemp "${TMPDIR:-/tmp}/trino-properties.XXXXXX.csv")
+trap 'rm -f "$PROPERTIES_CSV"' EXIT
+
+echo "version,jar,plugin,config,description,is_deprecated" >"$PROPERTIES_CSV"
+shopt -s nullglob
+version_files=()
+for file in properties/*.csv; do
+    base=$(basename "$file")
+    if [[ "$base" =~ ^([0-9]+)\.csv$ ]]; then
+        ver="${BASH_REMATCH[1]}"
+        if [ "$ALL_CHANGES" = true ]; then
+            if (( 10#$ver >= 10#$SOURCE && 10#$ver <= 10#$TARGET )); then
+                version_files+=("$ver")
+            fi
+        elif (( 10#$ver <= 10#$TARGET )); then
+            version_files+=("$ver")
+        fi
+    fi
+done
+while IFS= read -r ver; do
+    [ -z "$ver" ] && continue
+    tail -n +2 "properties/${ver}.csv" >>"$PROPERTIES_CSV"
+done < <(printf '%s\n' "${version_files[@]}" | sort -n)
 
 # substitute params in a query and execute it
-export SOURCE TARGET
+export SOURCE TARGET PROPERTIES_CSV
 if [ "$ALL_CHANGES" = true ]; then
     echo "Changes per version:"
     # shellcheck disable=SC2016
-    envsubst '$SOURCE $TARGET' <sql/changes-per-version.sql | sqlite3 --line
+    envsubst '$SOURCE $TARGET $PROPERTIES_CSV' <sql/changes-per-version.sql | sqlite3 --line
     echo ""
 
     echo "Changes per status:"
     # shellcheck disable=SC2016
-    envsubst '$SOURCE $TARGET' <sql/changes-per-status.sql | sqlite3 --line
+    envsubst '$SOURCE $TARGET $PROPERTIES_CSV' <sql/changes-per-status.sql | sqlite3 --line
     echo ""
 else
     echo "Removed and deprecated properties:"
     # shellcheck disable=SC2016
-    envsubst '$SOURCE $TARGET' <sql/removed-and-deprecated.sql | sqlite3 --line
+    envsubst '$SOURCE $TARGET $PROPERTIES_CSV' <sql/removed-and-deprecated.sql | sqlite3 --line
     echo ""
 fi
