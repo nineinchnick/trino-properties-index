@@ -1,90 +1,73 @@
--- Given two specific versions in a range of versions, figure out new, removed,
--- and properties with updated defaults, with the version in which the change happened.
+-- Given source and target versions, list every added, removed, and
+-- deprecated property transition across adjacent indexed releases in
+-- (SOURCE, TARGET], ordered by connector, property name, version, and status.
 .import properties/properties.csv raw_properties --csv
 WITH
-properties AS (
+prop_versions AS MATERIALIZED (
     SELECT
-      -- available columns: version,plugin,jar,config,description,is_deprecated
         plugin AS connector
       , config AS name
-      , version
-      , NULL AS default_value
+      , CAST(version AS INTEGER) AS version
+      , max(CASE WHEN lower(is_deprecated) = 'true' THEN 1 ELSE 0 END) AS is_deprecated
     FROM raw_properties
+    GROUP BY plugin, config, CAST(version AS INTEGER)
 )
-, first_source AS (
-    SELECT
-        connector
-      , name
-      , default_value
-    FROM properties
-    WHERE version = ${SOURCE}
-)
-, sources AS (
-    SELECT
-        connector
-      , name
-      , max(version) AS last_version
-    FROM properties
-    WHERE version >= ${SOURCE} AND version < ${TARGET}
-    GROUP BY connector, name
-)
-, intermediate_targets AS (
-    SELECT
-        connector
-      , name
-      , min(version) AS first_version
-    FROM properties
-    WHERE version > ${SOURCE} AND version <= ${TARGET}
-    GROUP BY connector, name
-)
-, targets AS (
-    SELECT
-        it.connector
-      , it.name
-      , p.default_value
-      , it.first_version
-    FROM intermediate_targets it
-    JOIN properties p ON (p.connector, p.name, p.version) = (it.connector, it.name, it.first_version)
-)
-, last_target AS (
-    SELECT
-        connector
-      , name
-      , default_value
-    FROM properties
-    WHERE version = ${TARGET}
+, version_pairs AS MATERIALIZED (
+    SELECT version AS prev_version, next_version
+    FROM (
+        SELECT
+            version
+          , lead(version) OVER (ORDER BY version) AS next_version
+        FROM (SELECT DISTINCT version FROM prop_versions)
+    )
+    WHERE prev_version >= ${SOURCE} AND next_version <= ${TARGET}
 )
 , groups AS (
     SELECT
-        'new-default' AS status
-      , connector
-      , name
-      , default_value
-      , first_version AS version
-    FROM targets
-    WHERE (connector, name) IN (SELECT connector, name FROM first_source)
-    AND (connector, name, default_value) NOT IN (SELECT connector, name, default_value FROM first_source)
-    UNION ALL
-    SELECT
         'new' AS status
-      , connector
-      , name
-      , default_value
-      , first_version AS version
-    FROM targets
-    WHERE (connector, name) NOT IN (SELECT connector, name FROM first_source)
+      , cur.connector
+      , cur.name
+      , NULL AS default_value
+      , vp.next_version AS version
+    FROM version_pairs vp
+    JOIN prop_versions cur ON cur.version = vp.next_version
+    LEFT JOIN prop_versions prev
+      ON (prev.connector, prev.name, prev.version) = (cur.connector, cur.name, vp.prev_version)
+    WHERE prev.name IS NULL
     UNION ALL
     SELECT
         'removed' AS status
-      , connector
-      , name
+      , prev.connector
+      , prev.name
       , NULL AS default_value
-      , last_version AS version
-    FROM sources
-    WHERE (connector, name) NOT IN (SELECT connector, name FROM last_target)
+      , vp.next_version AS version
+    FROM version_pairs vp
+    JOIN prop_versions prev ON prev.version = vp.prev_version
+    LEFT JOIN prop_versions cur
+      ON (cur.connector, cur.name, cur.version) = (prev.connector, prev.name, vp.next_version)
+    WHERE cur.name IS NULL
+    UNION ALL
+    SELECT
+        'deprecated' AS status
+      , cur.connector
+      , cur.name
+      , NULL AS default_value
+      , vp.next_version AS version
+    FROM version_pairs vp
+    JOIN prop_versions cur
+      ON cur.version = vp.next_version
+     AND cur.is_deprecated = 1
+    LEFT JOIN prop_versions prev
+      ON (prev.connector, prev.name, prev.version) = (cur.connector, cur.name, vp.prev_version)
+    WHERE prev.name IS NULL OR prev.is_deprecated = 0
 )
-SELECT connector, name, default_value, status, version
+SELECT DISTINCT
+    connector
+  , name
+  , default_value
+  , status
+  , version
+  , 'https://trino.io/docs/current/release/release-' || version || '.html' AS release_notes
 FROM groups
-GROUP BY connector, name, status
-ORDER BY connector, name, status
+ORDER BY connector, name, version, status
 ;
