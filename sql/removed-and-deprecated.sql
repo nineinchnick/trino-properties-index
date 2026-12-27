@@ -1,7 +1,7 @@
 -- Given source and target versions, list properties from SOURCE that were
 -- removed before TARGET and properties deprecated in TARGET, together with the
 -- Trino release notes link for the version in which each change happened.
-.import properties/properties.csv raw_properties --csv
+.import ${PROPERTIES_CSV} raw_properties --csv
 WITH
 prop_versions AS MATERIALIZED (
     SELECT

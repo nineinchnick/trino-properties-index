@@ -1,7 +1,7 @@
 -- Given source and target versions, report every added, removed, and
 -- deprecated property transition across adjacent indexed releases in
 -- (SOURCE, TARGET], grouped by release version and status.
-.import properties/properties.csv raw_properties --csv
+.import ${PROPERTIES_CSV} raw_properties --csv
 WITH
 prop_versions AS MATERIALIZED (
     SELECT

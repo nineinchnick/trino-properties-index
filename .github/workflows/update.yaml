@@ -98,8 +98,8 @@ jobs:
             report_target=$(ls properties/[0-9]*.csv | sed 's|properties/||;s|\.csv$||' | sort -n | tail -n 1)
           fi
           if [ "$report_source" -lt "$report_target" ] \
-            && grep -q "^${report_source}," properties/properties.csv \
-            && grep -q "^${report_target}," properties/properties.csv; then
+            && [ -f "properties/${report_source}.csv" ] \
+            && [ -f "properties/${report_target}.csv" ]; then
             bash -x ./report.sh -s "$report_source" -t "$report_target"
           else
             echo "Skipping report for $report_source..$report_target."

@@ -28,6 +28,34 @@ list_version_files() {
     fi
 }
 
+detect_container_cli() {
+    if command -v podman >/dev/null 2>&1; then
+        echo "podman"
+    elif command -v docker >/dev/null 2>&1; then
+        echo "docker"
+    else
+        echo ""
+    fi
+}
+
+run_scanner() {
+    local archive_path="$1"
+    local output_path="$2"
+    if command -v java >/dev/null 2>&1; then
+        "${cmd[0]}" "$archive_path" >"$output_path"
+        return
+    fi
+    if [ -z "$container_cli" ]; then
+        echo >&2 "ERROR: java is not installed and neither podman nor docker is available."
+        exit 2
+    fi
+    "$container_cli" run --rm \
+        -v "${SCRIPT_DIR}/..:/work" \
+        -w /work/properties \
+        docker.io/library/eclipse-temurin:25-jdk \
+        java -Xmx1G -jar "${cmd[0]}" "$archive_path" >"$output_path"
+}
+
 SOURCE=
 TARGET=
 FORCE=false
@@ -89,16 +117,17 @@ elif [ "${#cmd[@]}" -gt 1 ]; then
     exit 2
 fi
 
-local_repo=
+container_cli=$(detect_container_cli)
 version=$SOURCE
+processed_containers=0
 while [ -z "$TARGET" ] || [ "$version" -le "$TARGET" ]; do
     properties="$version".csv
     if [ "$FORCE" != true ] && [ -f "$properties" ]; then
         ((version++))
         continue
     fi
+    trino_server="../target/trino-server-${version}.tar.gz"
     if [ "$version" -ge 477 ]; then
-        trino_server="../target/trino-server-${version}.tar.gz"
         if ! curl -fLsS -o "$trino_server" "https://github.com/trinodb/trino/releases/download/$version/trino-server-$version.tar.gz"; then
             rm -f "$trino_server"
             if [ -n "$TARGET" ]; then
@@ -108,37 +137,56 @@ while [ -z "$TARGET" ] || [ "$version" -le "$TARGET" ]; do
             break
         fi
         tmp_properties="${properties}.tmp"
-        ${cmd[0]} "$trino_server" >"$tmp_properties"
+        run_scanner "$trino_server" "$tmp_properties"
         mv "$tmp_properties" "$properties"
         rm -f "$trino_server"
     else
-        if [ -z "$local_repo" ]; then
-            local_repo=$(../mvnw -B help:evaluate -Dexpression=settings.localRepository -q -DforceStdout)
+        if [ -z "$container_cli" ]; then
+            echo >&2 "ERROR: Trino versions < 477 require podman or docker (Maven Central removed server tarballs)."
+            exit 2
         fi
-        artifact=io.trino:trino-server:${version}:tar.gz
-        trino_server="$local_repo/io/trino/trino-server/${version}/trino-server-${version}.tar.gz"
-        if ! ../mvnw -q -C dependency:get -Dtransitive=false "-Dartifact=$artifact"; then
+        image="docker.io/trinodb/trino:${version}"
+        pull_err=$(mktemp)
+        if ! "$container_cli" pull -q "$image" 2>"$pull_err"; then
+            err_text=$(cat "$pull_err")
+            rm -f "$pull_err"
+            if echo "$err_text" | grep -qiE 'toomanyrequests|rate.?limit|429'; then
+                echo >&2 "ERROR: Container registry rate limit hit while pulling ${image}: ${err_text}"
+                exit 1
+            fi
             if [ -n "$TARGET" ]; then
                 ((version++))
                 continue
             fi
             break
         fi
+        rm -f "$pull_err"
+        cid=$("$container_cli" create "$image")
+        if ! "$container_cli" cp "${cid}:/usr/lib/trino" - | gzip -1 >"$trino_server"; then
+            "$container_cli" rm -f "$cid" >/dev/null || true
+            "$container_cli" rmi -f "$image" >/dev/null || true
+            rm -f "$trino_server"
+            exit 1
+        fi
+        "$container_cli" rm -f "$cid" >/dev/null
+        "$container_cli" rmi -f "$image" >/dev/null
         tmp_properties="${properties}.tmp"
-        ${cmd[0]} "$trino_server" >"$tmp_properties"
-        mv "$tmp_properties" "$properties"
+        run_scanner "$trino_server" "$tmp_properties"
         rm -f "$trino_server"
+        sed -i "s|^${version},trino/|${version},trino-server-${version}/|" "$tmp_properties"
+        mv "$tmp_properties" "$properties"
+        processed_containers=$((processed_containers + 1))
+        if (( processed_containers % 10 == 0 )); then
+            "$container_cli" image prune -f >/dev/null || true
+        fi
     fi
     ((version++))
 done
 
-# combine all properties into one file and emit web manifests
-properties=properties.csv
-echo >"$properties" "version,jar,plugin,config,description,is_deprecated"
+# emit web manifests
 versions=()
 while IFS= read -r ver; do
     [ -z "$ver" ] && continue
-    tail -n +2 "${ver}.csv" >>"$properties"
     versions+=("$ver")
 done < <(list_version_files)
 
