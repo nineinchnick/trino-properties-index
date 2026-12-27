@@ -51,7 +51,7 @@ public class AirliftConfigsListing
     public static final String ANNOTATION_CONFIG_DESC = "Lio/airlift/configuration/ConfigDescription;";
     public static final String ANNOTATION_LEGACY_CONFIG = "Lio/airlift/configuration/LegacyConfig;";
     public static final String ANNOTATION_DEFUNCT_CONFIG = "Lio/airlift/configuration/DefunctConfig;";
-    public static final String ANNOTATION_DEPRECATED = "Lio/airlift/configuration/Deprecated;";
+    public static final String ANNOTATION_DEPRECATED = "Ljava/lang/Deprecated;";
 
     public static final Set<String> ANNOTATIONS = Set.of(
             ANNOTATION_CONFIG,
