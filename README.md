@@ -36,9 +36,14 @@ with links to the corresponding Trino release notes. Pass `-a`
 (`./report.sh -a -s 455 -t 457`) to list all added, removed, and deprecated
 property transitions across the range.
 
-Example output:
+Example output (excerpt):
 ```bash
 Removed and deprecated properties:
+      version = 440
+release_notes = https://trino.io/docs/current/release/release-440.html
+       status = already-deprecated
+        names = deprecated.regex-library
+
       version = 457
 release_notes = https://trino.io/docs/current/release/release-457.html
        status = removed
