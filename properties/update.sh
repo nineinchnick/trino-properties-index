@@ -13,6 +13,20 @@ Extract Trino configuration properties
 EOF
 }
 
+list_version_files() {
+    shopt -s nullglob
+    local file
+    local versions=()
+    for file in *.csv; do
+        if [[ "$file" =~ ^([0-9]+)\.csv$ ]]; then
+            versions+=("${BASH_REMATCH[1]}")
+        fi
+    done
+    if [ "${#versions[@]}" -gt 0 ]; then
+        printf '%s\n' "${versions[@]}" | sort -n -u
+    fi
+}
+
 SOURCE=
 TARGET=
 
@@ -53,7 +67,7 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" &>/dev/null && pwd)"
 cd "$SCRIPT_DIR" || exit 1
 
 if [ -z "$SOURCE" ]; then
-    latest=$(ls [0-9]*.csv 2>/dev/null | sed 's/\.csv$//' | sort -n | tail -n 1 || true)
+    latest=$(list_version_files | tail -n 1 || true)
     if [ -n "$latest" ]; then
         SOURCE=$((latest + 1))
     else
@@ -100,9 +114,57 @@ while [ -z "$TARGET" ] || [ "$version" -le "$TARGET" ]; do
     ((version++))
 done
 
-# combine all properties into one file
+# combine all properties into one file and emit web manifests
 properties=properties.csv
 echo >"$properties" "version,jar,plugin,config,description,is_deprecated"
-while IFS= read -r file; do
-    tail -n +2 "$file" >>"$properties"
-done < <(ls [0-9]*.csv | sort -V)
+versions=()
+while IFS= read -r ver; do
+    [ -z "$ver" ] && continue
+    tail -n +2 "${ver}.csv" >>"$properties"
+    versions+=("$ver")
+done < <(list_version_files)
+
+if [ "${#versions[@]}" -gt 0 ]; then
+    printf '[%s]\n' "$(IFS=,; echo "${versions[*]}")" >versions.json
+else
+    echo '[]' >versions.json
+fi
+
+python3 - "${versions[@]}" <<'EOF'
+import csv
+import json
+import sys
+
+versions = [int(v) for v in sys.argv[1:]]
+deprecated_runs = {}
+
+for ver in versions:
+    current = {}
+    with open(f"{ver}.csv", newline="", encoding="utf-8") as f:
+        reader = csv.reader(f)
+        next(reader, None)
+        for row in reader:
+            if len(row) < 6 or not row[3]:
+                continue
+            key = f"{row[2]}\0{row[3]}"
+            if row[5].strip().lower() == "true":
+                current[key] = True
+            elif key not in current:
+                current[key] = False
+
+    for key in list(deprecated_runs):
+        if not current.get(key, False):
+            del deprecated_runs[key]
+    for key, is_dep in current.items():
+        if is_dep and key not in deprecated_runs:
+            deprecated_runs[key] = ver
+
+out = {}
+for key in sorted(deprecated_runs):
+    plugin, config = key.split("\0", 1)
+    out.setdefault(plugin, {})[config] = deprecated_runs[key]
+
+with open("deprecated-since.json", "w", encoding="utf-8") as f:
+    json.dump(out, f, sort_keys=True, separators=(",", ":"))
+    f.write("\n")
+EOF
