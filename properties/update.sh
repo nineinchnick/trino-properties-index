@@ -4,10 +4,11 @@ set -euo pipefail
 
 usage() {
     cat <<EOF >&2
-Usage: $0 [-h] -s <SOURCE_VERSION> -t <TARGET_VERSION>
+Usage: $0 [-h] [-f] -s <SOURCE_VERSION> -t <TARGET_VERSION>
 Extract Trino configuration properties
 
 -h       Display help
+-f       Force regeneration of existing version CSV files
 -s       Source version
 -t       Target version
 EOF
@@ -29,14 +30,18 @@ list_version_files() {
 
 SOURCE=
 TARGET=
+FORCE=false
 
-while getopts ":s:t:h" OPTKEY; do
+while getopts ":s:t:fh" OPTKEY; do
     case "${OPTKEY}" in
         s)
             SOURCE="$OPTARG"
             ;;
         t)
             TARGET="$OPTARG"
+            ;;
+        f)
+            FORCE=true
             ;;
         h)
             usage
@@ -88,7 +93,7 @@ local_repo=
 version=$SOURCE
 while [ -z "$TARGET" ] || [ "$version" -le "$TARGET" ]; do
     properties="$version".csv
-    if [ -f "$properties" ]; then
+    if [ "$FORCE" != true ] && [ -f "$properties" ]; then
         ((version++))
         continue
     fi
@@ -96,9 +101,15 @@ while [ -z "$TARGET" ] || [ "$version" -le "$TARGET" ]; do
         trino_server="../target/trino-server-${version}.tar.gz"
         if ! curl -fLsS -o "$trino_server" "https://github.com/trinodb/trino/releases/download/$version/trino-server-$version.tar.gz"; then
             rm -f "$trino_server"
+            if [ -n "$TARGET" ]; then
+                ((version++))
+                continue
+            fi
             break
         fi
-        ${cmd[0]} "$trino_server" >"$properties"
+        tmp_properties="${properties}.tmp"
+        ${cmd[0]} "$trino_server" >"$tmp_properties"
+        mv "$tmp_properties" "$properties"
         rm -f "$trino_server"
     else
         if [ -z "$local_repo" ]; then
@@ -107,9 +118,16 @@ while [ -z "$TARGET" ] || [ "$version" -le "$TARGET" ]; do
         artifact=io.trino:trino-server:${version}:tar.gz
         trino_server="$local_repo/io/trino/trino-server/${version}/trino-server-${version}.tar.gz"
         if ! ../mvnw -q -C dependency:get -Dtransitive=false "-Dartifact=$artifact"; then
+            if [ -n "$TARGET" ]; then
+                ((version++))
+                continue
+            fi
             break
         fi
-        ${cmd[0]} "$trino_server" >"$properties"
+        tmp_properties="${properties}.tmp"
+        ${cmd[0]} "$trino_server" >"$tmp_properties"
+        mv "$tmp_properties" "$properties"
+        rm -f "$trino_server"
     fi
     ((version++))
 done
