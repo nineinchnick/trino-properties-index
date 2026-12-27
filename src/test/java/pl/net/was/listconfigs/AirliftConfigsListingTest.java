@@ -298,6 +298,18 @@ class AirliftConfigsListingTest
                         "io/trino/plugin/base/ToolkitModule.class", buildModuleClass("io/trino/plugin/base/ToolkitModule", "java/lang/Object", mv ->
                                 emitBindHttpClient(mv, "access-control", "io/trino/plugin/base/ForAccessControl"))));
 
+        byte[] sharedPluginJdbcJar = buildJar(
+                "io.trino",
+                "trino-base-jdbc",
+                "484",
+                Map.of(
+                        "io/trino/plugin/jdbc/BaseJdbcConfig.class", buildConfigClass(
+                                "io/trino/plugin/jdbc/BaseJdbcConfig",
+                                "java/lang/Object",
+                                List.of(),
+                                false,
+                                List.of(new TestConfigSetter("setConnectionUrl", "connection-url", "", false)))));
+
         byte[] pluginAJar = buildJar(
                 "io.trino",
                 "trino-plugin-a",
@@ -331,17 +343,22 @@ class AirliftConfigsListingTest
         orderAB.put("trino-server-484/lib/io.trino_trino-plugin-toolkit-484.jar", ArchiveItem.file(sharedToolkitJar));
         orderAB.put("trino-server-484/plugin/a/trino-plugin-a-484.jar", ArchiveItem.file(pluginAJar));
         orderAB.put("trino-server-484/plugin/a/io.trino_trino-plugin-toolkit-484.jar", ArchiveItem.hardLink("trino-server-484/lib/io.trino_trino-plugin-toolkit-484.jar"));
+        orderAB.put("trino-server-484/plugin/a/io.trino_trino-base-jdbc-484.jar", ArchiveItem.file(sharedPluginJdbcJar));
         orderAB.put("trino-server-484/plugin/b/trino-plugin-b-484.jar", ArchiveItem.file(pluginBJar));
+        orderAB.put("trino-server-484/plugin/b/io.trino_trino-base-jdbc-484.jar", ArchiveItem.hardLink("trino-server-484/plugin/a/io.trino_trino-base-jdbc-484.jar"));
 
         LinkedHashMap<String, ArchiveItem> orderBA = new LinkedHashMap<>();
+        orderBA.put("trino-server-484/plugin/b/io.trino_trino-base-jdbc-484.jar", ArchiveItem.hardLink("trino-server-484/plugin/a/io.trino_trino-base-jdbc-484.jar"));
         orderBA.put("trino-server-484/plugin/b/trino-plugin-b-484.jar", ArchiveItem.file(pluginBJar));
+        orderBA.put("trino-server-484/plugin/a/io.trino_trino-base-jdbc-484.jar", ArchiveItem.file(sharedPluginJdbcJar));
         orderBA.put("trino-server-484/plugin/a/io.trino_trino-plugin-toolkit-484.jar", ArchiveItem.hardLink("trino-server-484/lib/io.trino_trino-plugin-toolkit-484.jar"));
         orderBA.put("trino-server-484/plugin/a/trino-plugin-a-484.jar", ArchiveItem.file(pluginAJar));
         orderBA.put("trino-server-484/lib/io.trino_trino-plugin-toolkit-484.jar", ArchiveItem.file(sharedToolkitJar));
         orderBA.put("trino-server-484/lib/io.airlift_http-client-451.jar", ArchiveItem.file(httpClientJar));
 
         JarIdentity libToolkit = new JarIdentity("484", "trino-server-484/lib/io.trino_trino-plugin-toolkit-484.jar", "");
-        JarIdentity pluginAToolkit = new JarIdentity("484", "trino-server-484/plugin/a/io.trino_trino-plugin-toolkit-484.jar", "a");
+        JarIdentity pluginAJdbc = new JarIdentity("484", "trino-server-484/plugin/a/io.trino_trino-base-jdbc-484.jar", "a");
+        JarIdentity pluginBJdbc = new JarIdentity("484", "trino-server-484/plugin/b/io.trino_trino-base-jdbc-484.jar", "b");
         JarIdentity pluginAId = new JarIdentity("484", "trino-server-484/plugin/a/trino-plugin-a-484.jar", "a");
         JarIdentity pluginBId = new JarIdentity("484", "trino-server-484/plugin/b/trino-plugin-b-484.jar", "b");
 
@@ -350,7 +367,8 @@ class AirliftConfigsListingTest
             buildTarGz(archive, i == 0 ? orderAB : orderBA);
             assertThat(scanArchive(archive)).containsExactlyInAnyOrder(
                     prop(libToolkit, "access-control.http-client.connect-timeout", "", false),
-                    prop(pluginAToolkit, "access-control.http-client.connect-timeout", "", false),
+                    prop(pluginAJdbc, "connection-url", "", false),
+                    prop(pluginBJdbc, "connection-url", "", false),
                     prop(pluginAId, "p.foo", "", false),
                     prop(pluginBId, "bar", "", false));
         }
